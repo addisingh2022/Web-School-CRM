@@ -1,0 +1,458 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  role      UserRole @default(SALES)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  interactions Interaction[]
+  tasks        Task[]
+}
+
+// ─────────────────────────────────────────────
+// SCHOOLS
+// ─────────────────────────────────────────────
+
+model School {
+  id                String             @id @default(uuid())
+  schoolName        String
+  address           String?
+  city              String?
+  state             String?
+  pincode           String?
+  board             Board?
+  studentStrength   Int?
+  classes           String?
+  schoolType        String?
+  website           String?
+  sourceOfLead      String?
+  dateAdded         DateTime           @default(now())
+  notes             String?
+  relationshipStatus RelationshipStatus @default(NURTURE)
+  relationshipScore Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contacts        Contact[]
+  opportunities   Opportunity[]
+  interactions    Interaction[]
+  tasks           Task[]
+  importantDates  ImportantDate[]
+  campaignTargets CampaignTarget[]
+
+  @@index([schoolName])
+  @@index([city])
+  @@index([board])
+  @@index([relationshipStatus])
+}
+
+// ─────────────────────────────────────────────
+// CONTACTS
+// ─────────────────────────────────────────────
+
+model Contact {
+  id                     String   @id @default(uuid())
+  schoolId               String
+  firstName              String
+  lastName               String?
+  designation            String?
+  mobile                 String?
+  whatsapp               String?
+  email                  String?
+  linkedinUrl            String?
+  birthday               DateTime?
+  workAnniversary        DateTime?
+  preferredCommunication CommunicationMethod?
+  isPrimaryContact       Boolean  @default(false)
+  notes                  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school            School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  interactions      Interaction[]
+  opportunities      Opportunity[]   @relation("PrimaryContact")
+  decisionOpportunities Opportunity[] @relation("DecisionMaker")
+  tasks             Task[]
+  importantDates    ImportantDate[]
+  campaignTargets   CampaignTarget[]
+
+  @@index([schoolId])
+  @@index([firstName, lastName])
+  @@index([mobile])
+  @@index([email])
+}
+
+// ─────────────────────────────────────────────
+// PRODUCTS
+// ─────────────────────────────────────────────
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  active      Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  opportunities Opportunity[]
+}
+
+// ─────────────────────────────────────────────
+// OPPORTUNITIES
+// ─────────────────────────────────────────────
+
+model Opportunity {
+  id                  String          @id @default(uuid())
+  schoolId            String
+  primaryContactId    String?
+  productId           String?
+  requirement         String?
+  numberOfStudents    Int?
+  estimatedDealValue  Decimal?        @db.Decimal(12, 2)
+  probability         Int?
+  expectedClosingDate DateTime?
+  competitor          String?
+  objections          String?
+  decisionMakerId     String?
+  decisionProcess     String?
+  stage               SalesStage      @default(NEW_LEAD)
+  lastContactDate     DateTime?
+  nextAction          String?
+  nextActionDate      DateTime?
+  notes               String?
+  lostReason          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school         School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  primaryContact Contact?    @relation("PrimaryContact", fields: [primaryContactId], references: [id], onDelete: SetNull)
+  product        Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  decisionMaker  Contact?    @relation("DecisionMaker", fields: [decisionMakerId], references: [id], onDelete: SetNull)
+
+  interactions Interaction[]
+  tasks        Task[]
+
+  @@index([schoolId])
+  @@index([stage])
+  @@index([expectedClosingDate])
+  @@index([nextActionDate])
+}
+
+// ─────────────────────────────────────────────
+// INTERACTIONS
+// ─────────────────────────────────────────────
+
+model Interaction {
+  id               String          @id @default(uuid())
+  schoolId         String
+  contactId        String
+  opportunityId    String?
+  interactionDate  DateTime        @default(now())
+  interactionType  InteractionType
+  purpose          String?
+  discussion       String?
+  response         String?
+  objection        String?
+  outcome          String?
+  nextAction       String?
+  nextActionDate   DateTime?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contact     Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  createdBy   User         @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  tasks Task[]
+
+  @@index([schoolId])
+  @@index([contactId])
+  @@index([opportunityId])
+  @@index([interactionDate])
+}
+
+// ─────────────────────────────────────────────
+// TASKS
+// ─────────────────────────────────────────────
+
+model Task {
+  id            String     @id @default(uuid())
+  schoolId      String
+  contactId     String?
+  opportunityId String?
+  interactionId String?
+
+  title       String
+  description String?
+  taskType    TaskType
+  dueDate     DateTime
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(PENDING)
+  completedAt DateTime?
+
+  assignedToId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contact     Contact?     @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  interaction Interaction? @relation(fields: [interactionId], references: [id], onDelete: SetNull)
+  assignedTo  User         @relation(fields: [assignedToId], references: [id], onDelete: Restrict)
+
+  @@index([schoolId])
+  @@index([dueDate])
+  @@index([status])
+  @@index([priority])
+}
+
+// ─────────────────────────────────────────────
+// IMPORTANT DATES
+// ─────────────────────────────────────────────
+
+model ImportantDate {
+  id        String          @id @default(uuid())
+  schoolId  String
+  contactId String?
+  title     String
+  date      DateTime
+  dateType  ImportantDateType
+  recurring Boolean         @default(false)
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school  School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([contactId])
+  @@index([date])
+}
+
+// ─────────────────────────────────────────────
+// MARKETING CAMPAIGNS
+// ─────────────────────────────────────────────
+
+model Campaign {
+  id                  String            @id @default(uuid())
+  name                String
+  targetAudience      String?
+  communicationType   CommunicationType
+  message             String?
+  campaignDate        DateTime?
+  channel             MarketingChannel
+  status              CampaignStatus   @default(DRAFT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  targets CampaignTarget[]
+
+  @@index([campaignDate])
+  @@index([status])
+}
+
+// ─────────────────────────────────────────────
+// CAMPAIGN TARGETS
+// ─────────────────────────────────────────────
+
+model CampaignTarget {
+  id         String @id @default(uuid())
+  campaignId String
+  schoolId   String
+  contactId  String?
+
+  sentAt             DateTime?
+  response           String?
+  responseStatus     ResponseStatus @default(NOT_SENT)
+  followUpRequired   Boolean       @default(false)
+  followUpDate       DateTime?
+  notes              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  school   School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  contact  Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@unique([campaignId, schoolId, contactId])
+  @@index([campaignId])
+  @@index([schoolId])
+  @@index([contactId])
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum UserRole {
+  ADMIN
+  SALES
+}
+
+enum Board {
+  CBSE
+  ICSE
+  IB
+  STATE
+  OTHER
+}
+
+enum RelationshipStatus {
+  HOT
+  WARM
+  NURTURE
+  COLD
+  DORMANT
+}
+
+enum CommunicationMethod {
+  PHONE
+  WHATSAPP
+  EMAIL
+  LINKEDIN
+  IN_PERSON
+  OTHER
+}
+
+enum SalesStage {
+  NEW_LEAD
+  CONTACTED
+  APPOINTMENT_REQUESTED
+  APPOINTMENT_CONFIRMED
+  MEETING_DONE
+  REQUIREMENT_IDENTIFIED
+  PROPOSAL_SENT
+  FOLLOW_UP
+  NEGOTIATION
+  PILOT_TRIAL
+  WON
+  LOST
+  FUTURE_OPPORTUNITY
+}
+
+enum InteractionType {
+  PHONE_CALL
+  WHATSAPP
+  EMAIL
+  LINKEDIN
+  SCHOOL_VISIT
+  MEETING
+  PROPOSAL
+  PRESENTATION
+  EVENT
+  FOLLOW_UP
+  PERSONAL_GREETING
+  MARKETING_COMMUNICATION
+}
+
+enum TaskType {
+  CALL
+  WHATSAPP
+  EMAIL
+  LINKEDIN
+  SCHOOL_VISIT
+  MEETING
+  FOLLOW_UP
+  PROPOSAL
+  PERSONAL_GREETING
+  MARKETING
+  OTHER
+}
+
+enum TaskPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TaskStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum ImportantDateType {
+  BIRTHDAY
+  WORK_ANNIVERSARY
+  SCHOOL_ANNIVERSARY
+  FOUNDATION_DAY
+  NEW_YEAR
+  REPUBLIC_DAY
+  HOLI
+  EID
+  INDEPENDENCE_DAY
+  TEACHERS_DAY
+  CHILDRENS_DAY
+  DIWALI
+  CHRISTMAS
+  ADMISSION_SEASON
+  ACADEMIC_SESSION
+  EXAMINATION_PERIOD
+  SUMMER_VACATION
+  SCHOOL_EVENT
+  OTHER
+}
+
+enum CommunicationType {
+  PERSONAL_GREETING
+  EDUCATIONAL_VALUE
+  INDUSTRY_INSIGHT
+  SCHOOL_ACHIEVEMENT
+  EVENT_INVITATION
+  PROGRAMME_UPDATE
+  DIRECT_SALES
+  FOLLOW_UP
+}
+
+enum MarketingChannel {
+  WHATSAPP
+  EMAIL
+  LINKEDIN
+  PHONE
+  SCHOOL_VISIT
+  EVENT
+  NEWSLETTER
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ResponseStatus {
+  NOT_SENT
+  SENT
+  RECEIVED
+  RESPONDED
+  NO_RESPONSE
+  INTERESTED
+  NOT_INTERESTED
+}
